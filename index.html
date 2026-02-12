@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Love Letter with Spinning Memories & Roses</title>
+    <link href="https://fonts.googleapis.com/css2?family=Mali:wght@300;500;700&family=Itim&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #ff4081;
+            --primary-light: #ff80ab;
+            --rose-color: #e91e63;
+            --bg-gradient-start: #fce4ec;
+            --bg-gradient-end: #f8bbd0;
+            --glass-bg: rgba(255, 255, 255, 0.95);
+            --glass-border: rgba(255, 255, 255, 0.98);
+            --text-main: #2c3e50;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; cursor: none; }
+
+        body {
+            font-family: 'Mali', cursive;
+            background: linear-gradient(135deg, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%);
+            min-height: 100vh;
+            overflow: hidden;
+            color: var(--text-main);
+            perspective: 1200px;
+        }
+
+        /* --- Custom Cursor --- */
+        #cursor {
+            position: fixed; width: 25px; height: 25px;
+            background: var(--primary);
+            clip-path: polygon(50% 0%, 100% 35%, 82% 100%, 18% 100%, 0% 35%);
+            pointer-events: none; z-index: 9999;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            transition: width 0.2s, height 0.2s;
+        }
+        #cursor.hovered { width: 40px; height: 40px; background: #d81b60; }
+
+        /* --- Canvas --- */
+        canvas {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 1;
+        }
+
+        /* --- UI Layer --- */
+        #ui-layer {
+            position: absolute; width: 100%; height: 100%;
+            z-index: 10; display: flex; justify-content: center; align-items: center;
+        }
+
+        /* --- Scenes --- */
+        .scene {
+            position: absolute; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; 
+            transition: all 1s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: scale(0.9) translateY(30px);
+            filter: blur(5px);
+            overflow: hidden;
+        }
+
+        .scene.active {
+            opacity: 1; pointer-events: all;
+            transform: scale(1) translateY(0); filter: blur(0);
+        }
+
+        /* --- SCENE 1: Envelope --- */
+        .envelope-container {
+            width: 350px; height: 240px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.1s ease-out;
+        }
+
+        .envelope-body {
+            position: absolute; width: 100%; height: 100%;
+            background: var(--primary-light);
+            border-radius: 0 0 10px 10px;
+            box-shadow: 0 20px 50px rgba(233, 30, 99, 0.4);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 2;
+        }
+
+        .envelope-flap {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #c51162;
+            clip-path: polygon(0 0, 100% 0, 50% 50%);
+            transform-origin: top;
+            transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 3;
+        }
+
+        .seal {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 50px; color: #fff;
+            text-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            animation: heartbeat 1.5s infinite; z-index: 4;
+        }
+
+        @keyframes heartbeat {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.2); }
+        }
+
+        /* --- SCENE 2: Love Card --- */
+        .love-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 2px solid var(--glass-border);
+            border-radius: 30px;
+            padding: 40px;
+            width: 90%; max-width: 700px;
+            max-height: 90vh;
+            overflow-y: auto; 
+            box-shadow: 0 20px 60px rgba(0,0,0,0.1);
+            text-align: center;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* การตกแต่งเพิ่มดอกกุหลาบรอบการ์ด */
+        .love-card::before {
+            content: '🌹 🌹 🌹';
+            position: absolute;
+            top: -15px;
+            font-size: 2rem;
+            filter: drop-shadow(0 5px 5px rgba(0,0,0,0.1));
+        }
+
+        .love-card::-webkit-scrollbar { width: 6px; }
+        .love-card::-webkit-scrollbar-track { background: rgba(255,255,255,0.3); }
+        .love-card::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 10px; }
+
+        /* --- Photo Gallery Stack --- */
+        .gallery-area {
+            width: 100%;
+            margin: 20px 0;
+            position: relative;
+            min-height: 400px; 
+            display: flex;
+            justify-content: center;
+            perspective: 1000px;
+        }
+
+        .polaroid-wrapper {
+            position: absolute;
+            width: 140px; 
+            opacity: 0; 
+            transform-style: preserve-3d;
+            z-index: 10;
+        }
+
+        .polaroid-card {
+            width: 100%;
+            background: #fff;
+            padding: 10px 10px 40px 10px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            transform: rotate(var(--rot));
+            animation: spinSlowly 25s linear infinite;
+            transition: box-shadow 0.3s;
+            pointer-events: auto;
+        }
+        
+        .polaroid-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+            pointer-events: none;
+            filter: sepia(10%);
+        }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: translateY(100px) scale(0.5); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @keyframes spinSlowly {
+            from { transform: rotate(var(--rot)); }
+            to { transform: rotate(calc(var(--rot) + 360deg)); }
+        }
+
+        .polaroid-wrapper:hover { z-index: 100 !important; }
+
+        .polaroid-wrapper:hover .polaroid-card {
+            animation-play-state: paused;
+            transform: scale(1.3) rotate(0deg) !important; 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+        }
+
+        /* --- Text & Title --- */
+        .card-title {
+            font-size: 2.5rem;
+            color: #c2185b;
+            margin-bottom: 5px; font-weight: 700;
+            z-index: 2;
+            text-shadow: 2px 2px 0px #fff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-subtitle {
+            font-size: 1.2rem;
+            color: #e91e63;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+
+        .message-content {
+            font-size: 1.2rem;
+            line-height: 2;
+            color: #333333;
+            text-align: left;
+            margin-bottom: 30px;
+            font-family: 'Mali', cursive;
+            max-width: 95%;
+            z-index: 2;
+            background: rgba(255, 255, 255, 0.95); 
+            padding: 25px;
+            border-radius: 15px;
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            position: relative;
+        }
+        
+        /* ตกแต่งมุมข้อความด้วยดอกกุหลาบ */
+        .message-content::after {
+            content: '🌹';
+            position: absolute;
+            bottom: -15px;
+            right: -10px;
+            font-size: 2rem;
+            transform: rotate(-20deg);
+        }
+
+        .btn-restart {
+            margin-top: 10px; padding: 12px 35px;
+            background: linear-gradient(45deg, #e91e63, #ff4081);
+            color: white;
+            border: none; border-radius: 50px;
+            font-size: 1.2rem; font-weight: 500; font-family: 'Mali', sans-serif;
+            cursor: pointer; box-shadow: 0 5px 15px rgba(233, 30, 99, 0.4);
+            transition: transform 0.3s, box-shadow 0.3s;
+            z-index: 5;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn-restart::before {
+            content: '🌹';
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 1rem;
+        }
+
+        .btn-restart:hover {
+            transform: translateY(-3px); box-shadow: 0 8px 25px rgba(233, 30, 99, 0.6);
+            background: linear-gradient(45deg, #c2185b, #f50057);
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .envelope-container { width: 280px; height: 190px; }
+            .love-card { padding: 20px; width: 95%; max-height: 85vh;}
+            .polaroid-wrapper { width: 100px; } 
+            .polaroid-card { padding: 5px 5px 25px 5px; }
+            .gallery-area { min-height: 350px; }
+            .card-title { font-size: 1.8rem; flex-direction: column; }
+            .message-content { font-size: 1.1rem; }
+            .love-card::before { font-size: 1.5rem; top: -10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="cursor"></div>
+    <canvas id="particle-canvas"></canvas>
+
+    <div id="ui-layer">
+        
+        <div id="scene-1" class="scene active">
+            <h2 style="color: #880e4f; margin-bottom: 30px; font-size: 1.8rem; font-weight: 700; text-shadow: 1px 1px 2px rgba(255,255,255,0.8);">มีจดหมายเชิญ 💌</h2>
+            <div class="envelope-container" id="envelope">
+                <div class="envelope-flap"></div>
+                <div class="envelope-body">
+                    <div class="seal">♥</div>
+                </div>
+            </div>
+            <p style="margin-top: 40px; color: #ad1457; font-size: 1.1rem; font-weight: 500; text-shadow: 1px 1px 1px rgba(255,255,255,0.5);">(กดเปิดจดหมายเลยครับ)</p>
+        </div>
+
+        <div id="scene-2" class="scene">
+            <div class="love-card">
+                <h2 class="card-title">MY LOVE <span style="font-size:0.7em">🌹</span></h2>
+                <div class="card-subtitle">CARTOONNN</div>
+                
+                <div class="gallery-area" id="gallery-container">
+                    <!-- JS injects images here -->
+                </div>
+
+                <div id="typewriter-text" class="message-content"></div>
+                <button class="btn-restart" id="btn-restart">เริ่มใหม่</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const imageUrls = [
+            'https://i.postimg.cc/SszD31KW/S-6193157.jpg',
+            'https://i.postimg.cc/G2sqVgpS/S-6193158.jpg',
+            'https://i.postimg.cc/G2sqVgpX/S-6193159.jpg',
+            'https://i.postimg.cc/hj7p6ZGp/S-6193160.jpg',
+            'https://i.postimg.cc/B61Mk7vr/S-6193162.jpg',
+            'https://i.postimg.cc/C5TmgCZW/S-6193163.jpg',
+            'https://i.postimg.cc/J48PYqCD/S-6193166.jpg',
+            'https://i.postimg.cc/7Y4mtVrg/S-6193167.jpg',
+            'https://i.postimg.cc/CL0mrNpC/S-6193168.jpg'
+        ];
+
+        const Utils = {
+            random: (min, max) => Math.random() * (max - min) + min,
+            randomInt: (min, max) => Math.floor(Math.random() * (max - min + 1) + min)
+        };
+
+        // Audio Engine
+        class AudioEngine {
+            constructor() {
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.value = 0.3;
+                this.masterGain.connect(this.ctx.destination);
+            }
+
+            playNote(freq, type = 'sine', duration = 1.5) {
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                gain.gain.setValueAtTime(0, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.5, this.ctx.currentTime + 0.1);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            }
+
+            playChord() {
+                this.playNote(261.63, 'triangle', 3);
+                setTimeout(() => this.playNote(329.63, 'sine', 3), 100);
+                setTimeout(() => this.playNote(392.00, 'sine', 3), 200);
+                setTimeout(() => this.playNote(493.88, 'sine', 4), 300);
+            }
+
+            playClick() { this.playNote(600, 'sine', 0.1); }
+            playPop() { this.playNote(800 + Math.random()*200, 'sine', 0.1); }
+        }
+
+        // Particle System with Roses and Hearts
+        class Particle {
+            constructor(x, y, type) {
+                this.x = x; this.y = y;
+                this.type = type; // 'heart', 'rose', 'sparkle'
+                this.size = Utils.random(10, 20);
+                
+                if (type === 'sparkle') {
+                    this.speedX = Utils.random(-4, 4);
+                    this.speedY = Utils.random(-4, -8);
+                    this.gravity = 0.2;
+                } else {
+                    // Falling rain physics
+                    this.speedX = Utils.random(-1, 1);
+                    this.speedY = Utils.random(1, 3); // Fall down speed
+                    this.gravity = 0;
+                    this.sway = Utils.random(0, Math.PI * 2); // For swaying motion
+                    this.swaySpeed = Utils.random(0.02, 0.05);
+                }
+                
+                this.life = 1.0;
+                this.decay = type === 'sparkle' ? Utils.random(0.01, 0.03) : 0.002; // Rain lasts longer
+                
+                const colors = ['#ff80ab', '#ff4081', '#f50057', '#e91e63', '#ffffff', '#ffeb3b'];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+                
+                // Randomize rose rotation
+                this.rotation = Utils.random(0, 360);
+                this.rotationSpeed = Utils.random(-2, 2);
+            }
+
+            update() {
+                if (this.type === 'sparkle') {
+                    this.x += this.speedX;
+                    this.y += this.speedY;
+                    this.speedY += this.gravity;
+                } else {
+                    // Rain effect (Heart & Rose)
+                    this.y += this.speedY;
+                    this.sway += this.swaySpeed;
+                    this.x += Math.sin(this.sway) * 0.5; // Sway left/right
+                    
+                    if(this.type === 'rose') {
+                        this.rotation += this.rotationSpeed;
+                    }
+                }
+                this.life -= this.decay;
+                
+                // Sparkles shrink faster
+                if (this.type === 'sparkle') this.size *= 0.95;
+            }
+
+            draw(ctx) {
+                ctx.globalAlpha = Math.max(0, this.life);
+                
+                if (this.type === 'rose') {
+                    // Draw Rose Emoji
+                    ctx.font = `${this.size * 1.5}px serif`;
+                    ctx.save();
+                    ctx.translate(this.x, this.y);
+                    ctx.rotate(this.rotation * Math.PI / 180);
+                    ctx.fillText('🌹', 0, 0);
+                    ctx.restore();
+                } 
+                else if (this.type === 'heart') {
+                    // Draw Heart Shape
+                    ctx.fillStyle = this.color;
+                    ctx.beginPath();
+                    let topCurveHeight = this.size * 0.3;
+                    ctx.moveTo(this.x, this.y + topCurveHeight);
+                    ctx.bezierCurveTo(this.x, this.y, this.x - this.size/2, this.y, this.x - this.size/2, this.y + topCurveHeight);
+                    ctx.bezierCurveTo(this.x - this.size/2, this.y + (this.size+topCurveHeight)/2, this.x, this.y + (this.size+topCurveHeight)/2, this.x, this.y + this.size);
+                    ctx.bezierCurveTo(this.x, this.y + (this.size+topCurveHeight)/2, this.x + this.size/2, this.y + (this.size+topCurveHeight)/2, this.x + this.size/2, this.y + topCurveHeight);
+                    ctx.bezierCurveTo(this.x + this.size/2, this.y, this.x, this.y, this.x, this.y + topCurveHeight);
+                    ctx.fill();
+                } 
+                else {
+                    // Sparkle/Confetti
+                    ctx.fillStyle = this.color;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        class ParticleSystem {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.particles = [];
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+                this.animate();
+            }
+
+            resize() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+            }
+
+            createExplosion(x, y, count) {
+                // Create mix of sparkles and roses for explosion
+                for(let i=0; i<count; i++) {
+                    const type = Math.random() > 0.7 ? 'rose' : 'sparkle';
+                    this.particles.push(new Particle(x, y, type));
+                }
+            }
+
+            createFloating() {
+                // Rain effect: Mix of Hearts and Roses
+                // Increased limit from 50 to 120 for "Heavy Rain"
+                if (this.particles.length < 120) {
+                    const x = Utils.random(0, window.innerWidth);
+                    const y = -30; // Start above screen
+                    
+                    // 70% Heart, 30% Rose
+                    const type = Math.random() > 0.3 ? 'heart' : 'rose';
+                    
+                    this.particles.push(new Particle(x, y, type));
+                }
+            }
+
+            animate() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                
+                // Create rain more frequently
+                if(Math.random() < 0.15) this.createFloating();
+                
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    let p = this.particles[i];
+                    p.update();
+                    p.draw(this.ctx);
+                    if (p.life <= 0 || p.y > window.innerHeight + 50) this.particles.splice(i, 1);
+                }
+                requestAnimationFrame(() => this.animate());
+            }
+        }
+
+        // Main App
+        class App {
+            constructor() {
+                this.fullMessage = `ถึงเธอนะตูน
+                
+                แต่ละวันที่ผ่านไปเค้าไม่เคยรักเธอน้อยลงเลย
+                มีแต่รักมากขึ้นทุกวัน 🌹
+                เเละเค้าขอให้เธอไม่เบื่อกันนะทุก
+                วันที่คุยกันเค้ามีความสุขมากๆ
+                เดี๋ยวเธอไปเรียนที่อื่นเค้าไปหาบ่อยๆนะ
+                
+                ขอบคุณที่เกิดมาให้รัก 💖`;
+                
+                this.audio = new AudioEngine();
+                this.particles = new ParticleSystem('particle-canvas');
+                this.scene1 = document.getElementById('scene-1');
+                this.scene2 = document.getElementById('scene-2');
+                this.envelope = document.getElementById('envelope');
+                this.textElement = document.getElementById('typewriter-text');
+                this.galleryContainer = document.getElementById('gallery-container');
+                this.initEvents();
+                this.initCursor();
+            }
+
+            initEvents() {
+                this.envelope.addEventListener('click', (e) => {
+                    this.audio.playClick();
+                    this.envelope.querySelector('.envelope-flap').style.transform = 'rotateX(180deg)';
+                    this.audio.playChord();
+                    const rect = this.envelope.getBoundingClientRect();
+                    
+                    // Explosion of Roses and Hearts
+                    this.particles.createExplosion(rect.left + rect.width/2, rect.top + rect.height/2, 80);
+                    
+                    setTimeout(() => {
+                        this.scene1.classList.remove('active');
+                        this.scene2.classList.add('active');
+                        this.startShowcase();
+                    }, 1200);
+                });
+
+                document.getElementById('btn-restart').addEventListener('click', () => {
+                    this.audio.playClick();
+                    this.reset();
+                });
+            }
+
+            initCursor() {
+                const cursor = document.getElementById('cursor');
+                document.addEventListener('mousemove', (e) => {
+                    cursor.style.left = e.clientX + 'px';
+                    cursor.style.top = e.clientY + 'px';
+                });
+                document.querySelectorAll('button, .envelope-container').forEach(el => {
+                    el.addEventListener('mouseenter', () => cursor.classList.add('hovered'));
+                    el.addEventListener('mouseleave', () => cursor.classList.remove('hovered'));
+                });
+                document.body.addEventListener('mouseover', (e) => {
+                    if(e.target.closest('.polaroid-card')) cursor.classList.add('hovered');
+                    else cursor.classList.remove('hovered');
+                });
+            }
+
+            createPhotoStack() {
+                this.galleryContainer.innerHTML = '';
+
+                imageUrls.forEach((url, index) => {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'polaroid-wrapper';
+                    
+                    const randomX = Utils.randomInt(10, 70); 
+                    const randomY = Utils.randomInt(0, 75); 
+                    
+                    wrapper.style.left = `${randomX}%`;
+                    wrapper.style.top = `${randomY}%`;
+                    wrapper.style.zIndex = index + 10;
+                    wrapper.style.animation = `popIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards`;
+                    wrapper.style.animationDelay = `${index * 0.3}s`;
+
+                    const card = document.createElement('div');
+                    card.className = 'polaroid-card';
+                    
+                    const randomRot = Utils.random(-10, 10);
+                    card.style.setProperty('--rot', `${randomRot}deg`);
+
+                    const spinDuration = Utils.random(20, 30);
+                    card.style.animationDuration = `${spinDuration}s`;
+
+                    const img = document.createElement('img');
+                    img.src = url;
+                    img.alt = `Memory ${index + 1}`;
+                    img.loading = "lazy";
+                    
+                    card.appendChild(img);
+                    wrapper.appendChild(card);
+                    this.galleryContainer.appendChild(wrapper);
+                });
+            }
+
+            startShowcase() {
+                this.createPhotoStack();
+                
+                this.textElement.innerHTML = '';
+                
+                imageUrls.forEach((_, i) => {
+                   setTimeout(() => this.audio.playPop(), i * 300 + 100);
+                });
+
+                setTimeout(() => {
+                    this.typeWriterEffect();
+                }, 1500);
+            }
+
+            typeWriterEffect() {
+                let i = 0;
+                const speed = 40;
+                const type = () => {
+                    if (i < this.fullMessage.length) {
+                        this.textElement.innerHTML += this.fullMessage.charAt(i);
+                        i++;
+                        setTimeout(type, speed);
+                    }
+                };
+                type();
+            }
+
+            reset() {
+                this.scene2.classList.remove('active');
+                this.envelope.querySelector('.envelope-flap').style.transform = 'rotateX(0)';
+                this.galleryContainer.innerHTML = '';
+                this.textElement.innerHTML = '';
+                setTimeout(() => {
+                    this.scene1.classList.add('active');
+                }, 800);
+            }
+        }
+
+        window.onload = () => new App();
+    </script>
+</body>
+</html>
